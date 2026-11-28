@@ -657,12 +657,12 @@
           <input
             type="tel"
             id="whatsapp"
-            placeholder="Ej: +584143115685 o +34612345678"
+            placeholder="Ej: +584143115685 o +573237520850"
             autocomplete="tel"
             required
             oninput="validarWhatsappEnVivo(); validarDatosEnVivo();"
           />
-          <span class="wa-hint" id="waHint">Obligatorio: escribe el <strong>+</strong> y el código de tu país pegado, <strong>sin el 0</strong> en Venezuela (Ej: <strong>+584143115685</strong> o <strong>+58412...</strong>).</span>
+          <span class="wa-hint" id="waHint">Obligatorio: escribe el <strong>+</strong> y el código de tu país pegado, <strong>sin el 0</strong> (Ej: <strong>+584143115685</strong> o <strong>+573237520850</strong>).</span>
         </div>
 
         <div class="field">
@@ -786,6 +786,28 @@
         textoActivo: '✅ Confirmar referencia y llenar mis datos'
       }
     };
+
+    var REGLAS_PAISES = [
+      { prefijo: '+593', nombre: 'Ecuador', min: 9, max: 9, sinCero: true, ejemplo: '+593991234567' },
+      { prefijo: '+591', nombre: 'Bolivia', min: 8, max: 8, sinCero: false, ejemplo: '+59171234567' },
+      { prefijo: '+595', nombre: 'Paraguay', min: 9, max: 9, sinCero: true, ejemplo: '+595981123456' },
+      { prefijo: '+598', nombre: 'Uruguay', min: 8, max: 9, sinCero: true, ejemplo: '+59899123456' },
+      { prefijo: '+507', nombre: 'Panamá', min: 8, max: 8, sinCero: false, ejemplo: '+50761234567' },
+      { prefijo: '+506', nombre: 'Costa Rica', min: 8, max: 8, sinCero: false, ejemplo: '+50681234567' },
+      { prefijo: '+505', nombre: 'Nicaragua', min: 8, max: 8, sinCero: false, ejemplo: '+50581234567' },
+      { prefijo: '+504', nombre: 'Honduras', min: 8, max: 8, sinCero: false, ejemplo: '+50491234567' },
+      { prefijo: '+503', nombre: 'El Salvador', min: 8, max: 8, sinCero: false, ejemplo: '+50371234567' },
+      { prefijo: '+502', nombre: 'Guatemala', min: 8, max: 8, sinCero: false, ejemplo: '+50251234567' },
+      { prefijo: '+58', nombre: 'Venezuela', min: 10, max: 10, sinCero: true, ejemplo: '+584143115685' },
+      { prefijo: '+57', nombre: 'Colombia', min: 10, max: 10, sinCero: true, ejemplo: '+573237520850' },
+      { prefijo: '+52', nombre: 'México', min: 10, max: 10, sinCero: false, ejemplo: '+525512345678' },
+      { prefijo: '+54', nombre: 'Argentina', min: 10, max: 11, sinCero: true, ejemplo: '+5491112345678' },
+      { prefijo: '+55', nombre: 'Brasil', min: 10, max: 11, sinCero: true, ejemplo: '+5511912345678' },
+      { prefijo: '+56', nombre: 'Chile', min: 9, max: 9, sinCero: true, ejemplo: '+56912345678' },
+      { prefijo: '+51', nombre: 'Perú', min: 9, max: 9, sinCero: true, ejemplo: '+51912345678' },
+      { prefijo: '+34', nombre: 'España', min: 9, max: 9, sinCero: false, ejemplo: '+34612345678' },
+      { prefijo: '+1', nombre: 'EE.UU. / Canadá / Rep. Dom.', min: 10, max: 10, sinCero: false, ejemplo: '+13051234567' }
+    ];
 
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function formatDMY(d) { return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); }
@@ -1030,14 +1052,80 @@
 
     // ================= PASO 2: VALIDACIÓN OBLIGATORIA DE DATOS =================
 
-    function validarFormatoWhatsapp(valor) {
+    function analizarWhatsapp(valor) {
       var limpio = String(valor || '').trim();
-      if (!/^\+[1-9]\d{7,14}$/.test(limpio)) return false;
-      if (limpio.indexOf('+58') === 0) {
-        if (limpio.charAt(3) === '0') return false;
-        return /^\+58[1-9]\d{9}$/.test(limpio);
+      if (!limpio) return { ok: false, tipo: 'vacio', msg: '', plain: 'Ingresa tu número de WhatsApp con + y código de país.' };
+
+      if (limpio.charAt(0) !== '+') {
+        return {
+          ok: false,
+          tipo: 'sin_mas',
+          msg: 'Falta el <strong>+</strong> y el código de país. Ejemplo: <strong>+584143115685</strong> (Venezuela) o <strong>+573237520850</strong> (Colombia).',
+          plain: 'Falta el + y el código de país (Ej: +584143115685 o +573237520850).'
+        };
       }
-      return true;
+
+      if (!/^\+\d+$/.test(limpio)) {
+        return {
+          ok: false,
+          tipo: 'caracteres',
+          msg: 'Escribe solo el <strong>+</strong> y los números pegados, sin espacios ni guiones.',
+          plain: 'Escribe solo el + y los números pegados, sin espacios ni guiones.'
+        };
+      }
+
+      for (var i = 0; i < REGLAS_PAISES.length; i++) {
+        var r = REGLAS_PAISES[i];
+        if (limpio.indexOf(r.prefijo) === 0) {
+          var resto = limpio.slice(r.prefijo.length);
+
+          if (r.sinCero && resto.charAt(0) === '0') {
+            return {
+              ok: false,
+              tipo: 'cero',
+              msg: '❌ En <strong>' + r.nombre + ' (' + r.prefijo + ')</strong> no lleva 0 después del código. Ejemplo: <strong>' + r.ejemplo + '</strong>.',
+              plain: 'En ' + r.nombre + ' (' + r.prefijo + ') no lleva 0 después del código. Ejemplo: ' + r.ejemplo + '.'
+            };
+          }
+
+          if (resto.length < r.min) {
+            var faltan = r.min - resto.length;
+            return {
+              ok: false,
+              tipo: 'corto',
+              msg: '❌ Número de <strong>' + r.nombre + '</strong> incompleto: debe tener <strong>' + r.min + ' dígitos</strong> después del ' + r.prefijo + ' (te falta' + (faltan === 1 ? ' 1 dígito' : 'n ' + faltan + ' dígitos') + ').',
+              plain: 'Número de ' + r.nombre + ' incompleto: debe tener ' + r.min + ' dígitos después del ' + r.prefijo + ' (te falta' + (faltan === 1 ? ' 1 dígito' : 'n ' + faltan + ' dígitos') + ').'
+            };
+          }
+
+          if (resto.length > r.max) {
+            var sobran = resto.length - r.max;
+            return {
+              ok: false,
+              tipo: 'largo',
+              msg: '❌ Número de <strong>' + r.nombre + '</strong> tiene dígitos de más: debe tener máximo <strong>' + r.max + ' dígitos</strong> después del ' + r.prefijo + ' (sobra' + (sobran === 1 ? ' 1 dígito' : 'n ' + sobran + ' dígitos') + ').',
+              plain: 'Número de ' + r.nombre + ' tiene dígitos de más: debe tener máximo ' + r.max + ' dígitos después del ' + r.prefijo + '.'
+            };
+          }
+
+          return { ok: true, tipo: 'ok', pais: r.nombre };
+        }
+      }
+
+      if (!/^\+[1-9]\d{8,14}$/.test(limpio)) {
+        return {
+          ok: false,
+          tipo: 'generico',
+          msg: 'Número internacional incompleto o inválido. Verifica el código de país y todos los dígitos pegados.',
+          plain: 'Número internacional incompleto o inválido. Verifica el código de país y todos los dígitos.'
+        };
+      }
+
+      return { ok: true, tipo: 'ok', pais: 'Internacional' };
+    }
+
+    function validarFormatoWhatsapp(valor) {
+      return analizarWhatsapp(valor).ok;
     }
 
     function validarFormatoCorreo(valor) {
@@ -1053,31 +1141,19 @@
       if (!val) {
         input.style.borderColor = 'var(--border)';
         hint.style.color = '#94a3b8';
-        hint.innerHTML = 'Obligatorio: escribe el <strong>+</strong> y el código de tu país pegado, <strong>sin el 0</strong> en Venezuela (Ej: <strong>+584143115685</strong> o <strong>+58412...</strong>).';
+        hint.innerHTML = 'Obligatorio: escribe el <strong>+</strong> y el código de tu país pegado, <strong>sin el 0</strong> (Ej: <strong>+584143115685</strong> o <strong>+573237520850</strong>).';
         return;
       }
 
-      if (val.indexOf('+580') === 0) {
+      var res = analizarWhatsapp(val);
+      if (!res.ok) {
         input.style.borderColor = 'var(--danger)';
         hint.style.color = '#fca5a5';
-        hint.innerHTML = '❌ <strong>Quita el 0 después del +58.</strong> En Venezuela no lleva cero. Escríbelo así: <strong>+584143115685</strong> o <strong>+58412...</strong>';
-        return;
-      }
-
-      if (!validarFormatoWhatsapp(val)) {
-        input.style.borderColor = 'var(--danger)';
-        hint.style.color = '#fca5a5';
-        if (val.charAt(0) !== '+') {
-          hint.innerHTML = 'Falta el <strong>+</strong> y el código de país. No pongas 0414 ni 414 solo. Ejemplo: <strong>+584143115685</strong> (Venezuela) o <strong>+34612345678</strong> (fuera del país).';
-        } else if (val.indexOf('+58') === 0) {
-          hint.innerHTML = 'Número de Venezuela incompleto o inválido. Debe llevar <strong>+58</strong> y 10 dígitos sin el 0 (Ej: <strong>+584143115685</strong>).';
-        } else {
-          hint.innerHTML = 'Formato inválido. Escribe el <strong>+</strong> y todos los números pegados sin espacios ni guiones (Ej: <strong>+584143115685</strong>).';
-        }
+        hint.innerHTML = res.msg;
       } else {
         input.style.borderColor = 'var(--success)';
         hint.style.color = '#86efac';
-        hint.textContent = '✅ Número con código de país válido.';
+        hint.textContent = '✅ Número de ' + res.pais + ' válido.';
       }
     }
 
@@ -1140,16 +1216,10 @@
         return;
       }
 
-      if (whatsapp.indexOf('+580') === 0) {
+      var analisisWa = analizarWhatsapp(whatsapp);
+      if (!analisisWa.ok) {
         validarWhatsappEnVivo();
-        mostrarError('En Venezuela no pongas el 0 después del +58. Ejemplo correcto: +584143115685.');
-        document.getElementById('whatsapp').focus();
-        return;
-      }
-
-      if (!whatsapp || !validarFormatoWhatsapp(whatsapp)) {
-        validarWhatsappEnVivo();
-        mostrarError('WhatsApp obligatorio: escribe el + y el código de tu país todo pegado (Ej: +584143115685).');
+        mostrarError(analisisWa.plain || 'WhatsApp inválido. Verifica el código de país y todos los dígitos.');
         document.getElementById('whatsapp').focus();
         return;
       }
